@@ -441,6 +441,12 @@ export default function Orders() {
                               { hour: "numeric", minute: "2-digit", hour12: true })}
                           </div>
                         )}
+                        {/* "Call before coming", "no bones for the kids". Hover for
+                            the words, open the order for the whole note. Both
+                            channels ask for this and nothing ever showed it. */}
+                        {o.instructions && (
+                          <div className="has-note" title={o.instructions}>&#128221; note</div>
+                        )}
                       </td>
                       <td className="nowrap" title={placed?.full}>
                         {placed ? (
@@ -477,12 +483,22 @@ export default function Orders() {
                           <div className="paychip ok">✓ paid</div>
                         )}
                       </td>
-                      <td><span className={"pill " + o.status.replace(/[\/ ].*/, "")}>{o.status}</span></td>
+                      <td><span className={"pill " + o.status.replace(/[\/ ].*/, "")}>{o.status}</span>
+                        {/* The reason was always recorded and shown nowhere, so the
+                            shop could cancel an order and, a minute later, have no
+                            way of telling why. */}
+                        {o.status === "Cancelled" && o.cancel_reason && (
+                          <div className="why-cancelled" title={`Cancelled: ${o.cancel_reason}`}>
+                            {o.cancel_reason}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <div className="assign-cell">
                           <select
                             value={picked}
-                            disabled={o.status === "Delivered" || delivery.length === 0}
+                            title={o.status === "Cancelled" ? "This order was cancelled" : undefined}
+                            disabled={o.status === "Delivered" || o.status === "Cancelled" || delivery.length === 0}
                             onChange={(e) => setPending((p) => ({ ...p, [o.id]: e.target.value }))}
                           >
                             <option value="">{delivery.length === 0 ? "— no staff —" : "— select —"}</option>
@@ -490,7 +506,8 @@ export default function Orders() {
                           </select>
                           <button
                             className="btn sm"
-                            disabled={!picked || picked === o.assigned_to || assigning === o.id}
+                            disabled={!picked || picked === o.assigned_to || assigning === o.id
+                                      || o.status === "Cancelled"}
                             onClick={() => assign(o.id, picked)}
                           >
                             {assigning === o.id ? "…" : "Assign"}

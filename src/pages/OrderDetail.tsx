@@ -234,9 +234,34 @@ export default function OrderDetail() {
               {order.feedback ? <p>“{order.feedback}”</p> : <p className="muted">No comment left.</p>}
             </div>
           )}
-          <p className="muted">
-            Instructions: {order.instructions ? <b>{order.instructions}</b> : <i>none recorded</i>}
-          </p>
+          {/* What the customer actually asked for. This read "none recorded" on
+              every order ever placed: the website posted its instructions box and
+              the WhatsApp Flow asked the question, but neither was stored and the
+              API returned a hardcoded null. Worth a box of its own — "call before
+              coming" is the difference between a delivery and a wasted trip. */}
+          {order.instructions ? (
+            <div className="cust-note">
+              <div className="cust-note-k">Customer asked for</div>
+              <div className="cust-note-v">{order.instructions}</div>
+            </div>
+          ) : (
+            <p className="muted">Instructions: <i>none given</i></p>
+          )}
+
+          {/* Why it was cancelled. Recorded on every cancellation since the reason
+              dialog was added, and shown on no screen until now. */}
+          {order.status === "Cancelled" && (
+            <div className="cancel-note">
+              <div className="cust-note-k">Cancelled</div>
+              <div className="cust-note-v">{order.cancel_reason || "no reason recorded"}</div>
+              {(order.cancelled_by || order.cancelled_at) && (
+                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                  {order.cancelled_by || "someone"}
+                  {order.cancelled_at ? " · " + when(order.cancelled_at) : ""}
+                </div>
+              )}
+            </div>
+          )}
 
           <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
             <label htmlFor="d-agent">🛵 Delivery boy</label>
@@ -244,7 +269,8 @@ export default function OrderDetail() {
               <select
                 id="d-agent"
                 value={picked}
-                disabled={order.status === "Delivered" || staff.length === 0}
+                title={order.status === "Cancelled" ? "This order was cancelled" : undefined}
+                disabled={order.status === "Delivered" || order.status === "Cancelled" || staff.length === 0}
                 onChange={(e) => setPicked(e.target.value)}
               >
                 <option value="">{staff.length === 0 ? "— no staff —" : "— select —"}</option>
@@ -252,7 +278,8 @@ export default function OrderDetail() {
               </select>
               <button
                 className="btn sm"
-                disabled={!picked || picked === order.assigned_to || assigning}
+                disabled={!picked || picked === order.assigned_to || assigning
+                          || order.status === "Cancelled"}
                 onClick={doAssign}
               >
                 {assigning ? "…" : "Assign"}

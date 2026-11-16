@@ -17,7 +17,6 @@ import SettingsPage from "./pages/Settings";
 import Launch from "./pages/Launch";
 import Login from "./pages/Login";
 import DeliveryApp from "./delivery/DeliveryApp";
-import CustomerApp from "./customer/CustomerApp";
 import { useAuth, auth } from "./lib/apiClient";
 import { store } from "./lib/data";
 
@@ -53,7 +52,9 @@ function Sidebar() {
         <NavLink to="/settings" className={link}>⚙️ Settings</NavLink>
         <NavLink to="/launch" className={link}>🚀 Launch</NavLink>
       </nav>
-      <a className="open-delivery" href="#/shop" target="_blank" rel="noreferrer">
+{/* The real website. This used to point at #/shop — a prototype storefront
+          inside this bundle whose orders never left the browser. */}
+      <a className="open-delivery" href={SITE_URL} target="_blank" rel="noreferrer">
         🛒 Open Customer site →
       </a>
       <a className="open-delivery" href="#/delivery" target="_blank" rel="noreferrer">
@@ -102,6 +103,11 @@ function AdminLayout() {
   );
 }
 
+// Where customers actually shop. Overridable so a staging admin can point at
+// a staging site rather than at production.
+const SITE_URL =
+  (import.meta.env.VITE_SITE_URL as string | undefined) || "https://marrowfresh.com";
+
 export default function App() {
   const token = useAuth();
 
@@ -119,10 +125,20 @@ export default function App() {
 
   return (
     <Routes>
-      {/* The delivery app has its own phone + PIN login, and the storefront is
-          public — neither may sit behind the admin gate. */}
+{/* The delivery app has its own phone + PIN login, so it may not sit
+          behind the admin gate.
+
+          /shop is deliberately NOT routed. CustomerApp is a prototype
+          storefront from before marrowfresh.com existed: it signs customers in
+          with a hardcoded OTP printed on its own screen, prices baskets with a
+          copy of the pricing engine that has since lost the free-delivery
+          thresholds, and places orders with store.placeOrder — which appends to
+          this browser's localStorage and never calls the API. It was public,
+          linked from the admin sidebar as "Open Customer site", and every order
+          taken through it was silently thrown away while the customer watched a
+          tracking screen. The component is kept for reference; the route is
+          gone. */}
       <Route path="/delivery/*" element={<DeliveryApp />} />
-      <Route path="/shop/*" element={<CustomerApp />} />
       <Route path="/*" element={token ? <AdminLayout /> : <Login />} />
     </Routes>
   );

@@ -40,6 +40,7 @@ export default function Coupons() {
   const [d, setD] = useState<Row>(blank());
   const [editing, setEditing] = useState<string | null>(null);   // coupon id being edited
   const [clash, setClash] = useState<string | null>(null);       // id of the code that already exists
+  const [localErr, setLocalErr] = useState<string | null>(null); // caught before the save is sent
   const set = (p: Row) => setD((c) => ({ ...c, ...p }));
 
   // Both buttons build the same shape — the only difference is where it goes.
@@ -72,10 +73,36 @@ export default function Coupons() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const cancelEdit = () => { setEditing(null); setClash(null); setD(blank()); };
+  const cancelEdit = () => { setEditing(null); setClash(null); setLocalErr(null); setD(blank()); };
+
+  /// What is wrong with this coupon, in the shop's own words — or null.
+  ///
+  /// Mirrors the server's own check so the answer arrives as the form is filled
+  /// in rather than as a rejected save. The server stays authoritative.
+  const problem = (): string | null => {
+    if (!d.code.trim()) return "Give the coupon a code.";
+    const v = Number(d.value || 0);
+    if (d.type === "percent" && (v <= 0 || v > 100))
+      return "A percentage has to be between 1 and 100. For a rupee amount, choose \u201cFlat ₹ off\u201d.";
+    if (d.type === "flat" && v <= 0) return "A flat discount has to be more than ₹0.";
+    if (Number(d.min_order || 0) < 0) return "The minimum order cannot be negative.";
+    if (d.max_discount != null && d.max_discount !== "" && Number(d.max_discount) <= 0)
+      return "Leave the cap empty for no cap — a cap of ₹0 takes nothing off.";
+    if (d.usage_limit != null && d.usage_limit !== "" && Number(d.usage_limit) < 1)
+      return "A usage limit of 0 means the coupon is already used up. Leave it empty for unlimited.";
+    if (d.per_customer_limit != null && d.per_customer_limit !== "" && Number(d.per_customer_limit) < 1)
+      return "A per-customer limit of 0 means nobody may use it. Leave it empty for unlimited.";
+    if (d.valid_from && d.valid_to && d.valid_from > d.valid_to)
+      return "The \u201cvalid from\u201d date is after the \u201cvalid to\u201d date, so this coupon could never be used.";
+    return null;
+  };
 
   const save = async () => {
     setClash(null);
+
+    const wrong = problem();
+    if (wrong) { setLocalErr(wrong); return; }
+    setLocalErr(null);
     if (editing) {
       if (await mutate(() => adminApi.updateCoupon(editing, payload()))) cancelEdit();
       return;
@@ -108,6 +135,7 @@ export default function Coupons() {
         <div><h1>Coupons</h1><div className="sub">Discount codes customers type at checkout</div></div>
       </div>
 
+      {localErr && <div className="panel"><span style={{ color: "#c0392b" }}>{localErr}</span></div>}
       {error && <div className="panel"><span style={{ color: "#c0392b" }}>{error}</span></div>}
 
       <div className="panel">
@@ -146,22 +174,30 @@ export default function Coupons() {
 
           {d.type !== "free_delivery" && (
             <div><label>{d.type === "percent" ? "Percent" : "Amount ₹"}</label>
+              {/* A percentage above 100 takes more off than the basket holds. The
+                  field had no bounds, so "15" typed as "150" made the bill
+                  negative — and nothing said so until the order was placed. */}
               <input type="number" style={{ width: 90 }} value={d.value}
+                min={d.type === "percent" ? 1 : 0}
+                max={d.type === "percent" ? 100 : undefined}
                 onChange={(e) => set({ value: e.target.value })} /></div>
           )}
           {d.type === "percent" && (
             <div><label>Max discount ₹</label><input type="number" style={{ width: 110 }}
-              value={d.max_discount ?? ""} onChange={(e) => set({ max_discount: e.target.value })} /></div>
+              value={d.max_discount ?? ""} min={1}
+              onChange={(e) => set({ max_discount: e.target.value })} /></div>
           )}
 
           <div><label>Min order ₹</label><input type="number" style={{ width: 100 }} value={d.min_order}
-            onChange={(e) => set({ min_order: e.target.value })} /></div>
+            min={0} onChange={(e) => set({ min_order: e.target.value })} /></div>
 
           <div><label>Total uses</label><input type="number" style={{ width: 95 }} placeholder="∞"
-            value={d.usage_limit ?? ""} onChange={(e) => set({ usage_limit: e.target.value })} /></div>
+            value={d.usage_limit ?? ""} min={1}
+            onChange={(e) => set({ usage_limit: e.target.value })} /></div>
 
           <div><label>Per customer</label><input type="number" style={{ width: 100 }} placeholder="∞"
-            value={d.per_customer_limit ?? ""} onChange={(e) => set({ per_customer_limit: e.target.value })} /></div>
+            value={d.per_customer_limit ?? ""} min={1}
+            onChange={(e) => set({ per_customer_limit: e.target.value })} /></div>
 
           <div><label>Valid from</label><input type="date" value={d.valid_from || ""}
             onChange={(e) => set({ valid_from: e.target.value })} /></div>

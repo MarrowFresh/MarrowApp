@@ -331,6 +331,12 @@ export interface OrderDetail {
   delivery_lat?: number | null;
   delivery_lng?: number | null;
   instructions?: string | null;
+  // Why it was cancelled, by whom and when — recorded on every cancellation
+  // and, until now, shown nowhere.
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+  scheduled_for?: string | null;
   payment_method: string;
   payment_status: string;
   coupon_code?: string | null;

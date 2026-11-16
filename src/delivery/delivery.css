@@ -133,3 +133,22 @@
   background: transparent; border: none; cursor: pointer;
   font-size: 15px; color: inherit; padding: 0 6px; margin-left: 6px;
 }
+
+/* The customer's own words. Distinct from .dremark, which is the rider's
+   note back to the shop — these two must never look like the same thing. */
+.dnote {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdf3d8;
+  color: #6d4f0f;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.dsched {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7a5a12;
+}

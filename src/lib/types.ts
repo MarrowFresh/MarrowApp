@@ -113,6 +113,10 @@ export interface Order {
   /// prepared, not the time it was placed. Null for an ordinary order.
   scheduled_for?: string | null;
   cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  /// What the customer asked for in their own words, from the website's
+  /// "Special instructions" box or the WhatsApp Flow's delivery question.
+  instructions?: string | null;
   id: string;
   order_no: number;
   customer_name: string;
@@ -140,4 +144,7 @@ export interface Order {
   payment_status: "Paid" | "Unpaid" | "Pending";
   assigned_to?: string;   // staff id
   created_at: string;
+  /// When it was handed over. Null until then — this, not created_at, is the
+  /// date the money belongs to.
+  delivered_at?: string | null;
 }

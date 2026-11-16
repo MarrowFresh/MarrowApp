@@ -97,6 +97,16 @@ export interface RiderOrder {
   customer_name: string;
   customer_phone?: string | null;
   address?: string | null;
+  /** Landmark, as the customer gave it. */
+  landmark?: string | null;
+  /**
+   * What the customer asked for: "ring the bell twice", "call before coming".
+   * Recorded on every channel and, until now, shown to nobody — least of all
+   * the one person standing at the door.
+   */
+  instructions?: string | null;
+  /** When a pre-order is due, for orders taken while the shop was shut. */
+  scheduled_for?: string | null;
   distance_km: number;
   /** Exact delivery pin, when the order captured one. */
   lat?: number | null;

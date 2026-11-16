@@ -652,3 +652,66 @@ textarea {
    that has been waiting since 11pm should not get cut last. */
 .pre-for { font-family: var(--mono, monospace); font-size: 10.5px; color: var(--warn, #9A6314);
   margin-top: 2px; white-space: nowrap; }
+
+/* ── What the customer told us, and why an order died ──────────────────────
+   Both of these were recorded all along and displayed on no screen: the
+   instructions box on the website and the WhatsApp Flow's delivery question
+   both ended up in a column nobody selected, and the cancellation reason the
+   shop typed became unreadable the moment the dialog closed. */
+
+/* The customer's own words, on the order. Given a box rather than a grey line:
+   "call before coming" is the difference between a delivery and a wasted trip. */
+.cust-note, .cancel-note {
+  margin: 10px 0 4px; padding: 9px 11px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface-2, rgba(0,0,0,.025));
+  border-left: 3px solid var(--terracotta, #B4502E);
+}
+.cancel-note { border-left-color: var(--danger, #B3261E); }
+.cust-note-k {
+  font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 3px;
+}
+.cust-note-v { font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+
+/* On the orders list, in a cell that has to stay narrow — two lines, then
+   ellipsis, with the full text on hover. */
+.why-cancelled {
+  font-size: 10.5px; line-height: 1.35; color: var(--danger, #B3261E);
+  margin-top: 3px; max-width: 150px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* A note exists on this order. Deliberately just a marker: the list is scanned,
+   not read, and the words are on the order itself. */
+.has-note {
+  font-size: 10.5px; color: var(--terracotta, #B4502E); margin-top: 2px;
+  white-space: nowrap; cursor: help;
+}
+
+/* ── Dashboard ─────────────────────────────────────────────────────────────
+   The dashboard used to be four numbers with no sense of time, and one of them
+   ("Revenue (all)") counted orders that had not been delivered yet. It is now
+   two banded sections — what happened today, and the money overall — so a
+   figure cannot be read as takings when it is a forecast. */
+
+/* Section band above a row of cards. */
+.dash-h {
+  font-family: "Playfair Display", serif; font-size: 15px; font-weight: 600;
+  margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  color: var(--espresso, #3A2A20);
+}
+.dash-h:first-of-type { margin-top: 4px; }
+
+/* The line under a card's number, saying what it is made of — "12 delivered",
+   "cancelled excluded". A number on its own invites the wrong reading. */
+.card .note {
+  font-size: 11px; line-height: 1.35; color: var(--muted);
+  margin-top: 5px;
+}
+
+/* Money belongs on the right, so columns of it can be compared down the page. */
+td.r, th.r { text-align: right; white-space: nowrap; }
+
+/* The total row of a breakdown table. */
+tr.tot td { border-top: 2px solid var(--espresso, #3A2A20); padding-top: 9px; }

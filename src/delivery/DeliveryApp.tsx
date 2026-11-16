@@ -199,7 +199,21 @@ function OrderCard({ o, onDone }: { o: RiderOrder; onDone: () => void }) {
 
       <div className="dcust">{o.customer_name}</div>
       <div className="daddr">📍 {o.address || "No address on file"}</div>
+      {o.landmark && <div className="dmuted">near {o.landmark}</div>}
       {o.distance_km > 0 && <div className="dmuted">{o.distance_km.toFixed(1)} km from the shop</div>}
+
+      {/* The customer's own instruction. It was captured on the website, in the
+          WhatsApp flow and in the app, and reached no screen at all — including
+          this one, where it is the only one that can be acted on. */}
+      {o.instructions && <div className="dnote">🗣 {o.instructions}</div>}
+
+      {o.scheduled_for && (
+        <div className="dsched">
+          ⏳ Due {new Date(o.scheduled_for).toLocaleString("en-IN", {
+            hour: "numeric", minute: "2-digit", day: "numeric", month: "short",
+          })}
+        </div>
+      )}
 
       <ul className="ditems">
         {o.items.map((l, i) => (

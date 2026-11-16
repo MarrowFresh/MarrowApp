@@ -40,12 +40,21 @@ export default function ConditionsEditor({
       {conditions.map((c, i) => (
         <div className="row cond-row" key={i}>
           <select value={c.scope}
-            onChange={(e) => setCond(i, {
-              scope: e.target.value as RuleCondition["scope"],
-              // The old target would otherwise linger and quietly scope the
-              // condition to a category the shop can no longer see.
-              target: undefined,
-            })}>
+            onChange={(e) => {
+              const scope = e.target.value as RuleCondition["scope"];
+              setCond(i, {
+                scope,
+                // Switching to Category has to SET the target, not clear it. The
+                // dropdown next to it shows CATS[0] as its displayed value, so
+                // leaving target undefined gave the shop a condition that read
+                // "Chicken, amount >= 500" on screen and scoped to no category at
+                // all — the backend matched it against nothing and the rule
+                // silently never fired. Clearing it when going back to Whole
+                // order is still right: a stale target would scope a condition to
+                // a category nobody can see.
+                target: scope === "category" ? (c.target ?? CATS[0]) : undefined,
+              });
+            }}>
             <option value="all">Whole order</option>
             <option value="category">Category</option>
           </select>
