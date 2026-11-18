@@ -8,6 +8,7 @@ import {
 import { store } from "../lib/data";
 import { CustomerBadge, CustomerPhone } from "../lib/customer";
 import type { OrderStatus } from "../lib/types";
+import { orderLabel } from "../lib/orderLabel";
 
 const STATUS_FLOW: OrderStatus[] = ["New", "Cutting/Packing", "Out for delivery", "Delivered"];
 
@@ -110,7 +111,7 @@ export default function OrderDetail() {
 
   const onAdvance = (to: OrderStatus) => {
     if (to === "Cutting/Packing") {
-      if (window.confirm(`Approve order #${order.order_no}?\n\nThis sends the customer a WhatsApp "Order Confirmed" message.`))
+      if (window.confirm(`Approve order ${orderLabel(order)}?\n\nThis sends the customer a WhatsApp "Order Confirmed" message.`))
         doAdvance(to);
     } else if (to === "Out for delivery") {
       // Agent details come from the assigned staff member — same as the Orders screen.
@@ -119,13 +120,13 @@ export default function OrderDetail() {
         return;
       }
       if (window.confirm(
-        `Send order #${order.order_no} out for delivery with ${order.agent_name}?\n\n` +
+        `Send order ${orderLabel(order)} out for delivery with ${order.agent_name}?\n\n` +
         `The customer gets a WhatsApp update with the delivery agent's name and number.`
       )) {
         doAdvance(to, { agentName: order.agent_name, agentPhone: order.agent_phone || "" });
       }
     } else if (to === "Delivered") {
-      if (window.confirm(`Mark order #${order.order_no} as delivered? This notifies the customer.`))
+      if (window.confirm(`Mark order ${orderLabel(order)} as delivered? This notifies the customer.`))
         doAdvance(to);
     } else {
       doAdvance(to);
@@ -142,7 +143,8 @@ export default function OrderDetail() {
       <div className="page-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
         <div>
           <div style={{ fontSize: 13 }}><Link to="/orders">← Orders</Link></div>
-          <h1>Order #{order.order_no}</h1>
+          <h1>Order {orderLabel(order)}</h1>
+          {order.order_code ? <div className="muted sub">Order #{order.order_no}</div> : null}
           <div className="sub">
             <span className={"pill " + order.status.replace(/[\/ ].*/, "")}>{order.status}</span>
             <span className="muted" style={{ marginLeft: 10 }}>{when(order.created_at)}</span>

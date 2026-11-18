@@ -11,6 +11,7 @@ import {
   type RiderOrder,
 } from "../lib/deliveryApi";
 import "./delivery.css";
+import { orderLabel } from "../lib/orderLabel";
 
 const inr = (n: number) => "₹" + Number(n || 0).toLocaleString("en-IN");
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString("en-IN") : "—");
@@ -140,7 +141,7 @@ function MyOrders() {
             {done.map((o) => (
               <div className="dcard done" key={o.id}>
                 <div className="drow">
-                  <b>#{o.order_no}</b> · {o.customer_name}
+                  <b>{orderLabel(o)}</b> · {o.customer_name}
                   <span className="dtick">✓</span>
                 </div>
                 <div className="dmuted">{when(o.delivered_at)}</div>
@@ -193,7 +194,7 @@ function OrderCard({ o, onDone }: { o: RiderOrder; onDone: () => void }) {
   return (
     <div className="dcard">
       <div className="drow">
-        <b>#{o.order_no}</b>
+        <b>{orderLabel(o)}</b>
         <span className={"dpill " + o.status.replace(/[\/ ].*/, "")}>{o.status}</span>
       </div>
 
@@ -301,7 +302,7 @@ function OrderCard({ o, onDone }: { o: RiderOrder; onDone: () => void }) {
             disabled={busy}
             onClick={() => run(
               { status: "Out for delivery", ...(remarkChanged ? { remarks } : {}) },
-              `Picked up order #${o.order_no}?\n\nThe customer is told it's on the way.`
+              `Picked up order ${orderLabel(o)}?\n\nThe customer is told it's on the way.`
             )}
           >
             🛵 Picked up — Out for delivery
@@ -314,7 +315,7 @@ function OrderCard({ o, onDone }: { o: RiderOrder; onDone: () => void }) {
             disabled={busy}
             onClick={() => run(
               { status: "Delivered", ...(remarkChanged ? { remarks } : {}) },
-              `Mark order #${o.order_no} as delivered?\n\nThe customer is notified.`
+              `Mark order ${orderLabel(o)} as delivered?\n\nThe customer is notified.`
             )}
           >
             ✓ Delivered

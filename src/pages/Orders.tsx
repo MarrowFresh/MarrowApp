@@ -5,6 +5,7 @@ import { store } from "../lib/data";
 import { CustomerBadge, CustomerPhone } from "../lib/customer";
 import { fetchStaff, createStaff, resetStaffPin, adminApi, type StaffMember } from "../lib/apiClient";
 import type { Order, OrderStatus } from "../lib/types";
+import { orderLabel, orderMatches } from "../lib/orderLabel";
 
 // The reasons a Marrow Fresh order actually gets cancelled, so the shop taps
 // instead of typing and the month's reasons can be counted. "Something else"
@@ -137,7 +138,7 @@ export default function Orders() {
       if (needle) {
         const byName = (o.customer_name || "").toLowerCase().includes(needle);
         const byPhone = digits.length > 0 && (o.customer_phone || "").replace(/\D/g, "").includes(digits);
-        const byNo = String(o.order_no).includes(digits || needle);
+        const byNo = orderMatches(o, digits || needle);
         if (!byName && !byPhone && !byNo) return false;
       }
       return true;
@@ -238,12 +239,12 @@ export default function Orders() {
       o.payment_method === "UPI" && o.payment_status !== "Paid"
         ? o.payment_status === "Pending"
           ? `\n\n💰 The customer says they've paid ${inr(o.grand_total)} by UPI.` +
-            `\nCheck your bank app for reference MF${o.order_no} — approving marks this order PAID.`
+            `\nCheck your bank app for reference ${orderLabel(o)} — approving marks this order PAID.`
           : `\n\n⚠️ This is a UPI order and no payment has been reported yet.`
         : "";
 
     if (window.confirm(
-      `Approve order #${o.order_no}?\n\nThis sends the customer a WhatsApp "Order Confirmed" message.${money}`
+      `Approve order ${orderLabel(o)}?\n\nThis sends the customer a WhatsApp "Order Confirmed" message.${money}`
     ))
       store.setOrderStatus(o.id, "Cutting/Packing");
   };
@@ -253,7 +254,7 @@ export default function Orders() {
     const agent = o.assigned_to ? staffById[o.assigned_to] : undefined;
     if (!agent) return;
     if (window.confirm(
-      `Send order #${o.order_no} out for delivery with ${agent.name}?\n\n` +
+      `Send order ${orderLabel(o)} out for delivery with ${agent.name}?\n\n` +
       `The customer gets a WhatsApp update with the delivery agent's name and number.`
     )) {
       store.setOrderStatus(o.id, "Out for delivery", { agentName: agent.name, agentPhone: agent.phone });
@@ -261,7 +262,7 @@ export default function Orders() {
   };
 
   const markDelivered = (o: Order) => {
-    if (window.confirm(`Mark order #${o.order_no} as delivered? This notifies the customer.`))
+    if (window.confirm(`Mark order ${orderLabel(o)} as delivered? This notifies the customer.`))
       store.setOrderStatus(o.id, "Delivered");
   };
 
@@ -431,7 +432,7 @@ export default function Orders() {
                   return (
                     <tr key={o.id}>
                       <td>
-                        <Link to={`/orders/${o.id}`}>#{o.order_no}</Link>
+                        <Link to={`/orders/${o.id}`}>{orderLabel(o)}</Link>
                         {/* Taken while the shop was shut. Without this the night's
                             orders look identical to the morning's, and the one that
                             has been waiting since 11pm gets cut last. */}
@@ -550,7 +551,7 @@ export default function Orders() {
                               next to Approve. */}
                           {o.status !== "Delivered" && o.status !== "Cancelled" && (
                             <button className="btn sm danger ord-cancel"
-                              title={`Cancel order #${o.order_no}`}
+                              title={`Cancel order ${orderLabel(o)}`}
                               onClick={() => { setCancelling(o); setReason(""); setOther(""); }}>
                               Cancel
                             </button>
@@ -579,7 +580,7 @@ export default function Orders() {
       {cancelling && (
         <div className="modal-back" onClick={() => !cancelBusy && setCancelling(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Cancel order #{cancelling.order_no}?</h3>
+            <h3>Cancel order {orderLabel(cancelling)}?</h3>
             <p className="muted" style={{ fontSize: 13, marginBottom: 14 }}>
               {cancelling.customer_name || "The customer"} is told the order is cancelled.
               Pick the reason — it stays on the order.

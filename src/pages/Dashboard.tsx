@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useDB } from "../useStore";
 import type { Order } from "../lib/types";
+import { orderLabel } from "../lib/orderLabel";
 
 // A money figure wants its paise dropped and its thousands grouped; a count
 // wants no rupee sign at all. Kept apart so a card cannot show "₹12" when it
@@ -249,7 +250,7 @@ export default function Dashboard() {
             <tbody>
               {real.slice(0, 8).map((o) => (
                 <tr key={o.id}>
-                  <td><Link to={"/orders/" + o.id}>#{o.order_no}</Link></td>
+                  <td><Link to={"/orders/" + o.id}>{orderLabel(o)}</Link></td>
                   <td>{o.customer_name}</td>
                   <td className="muted">{o.lines.length} item(s)</td>
                   <td className="r">{inr(o.grand_total)}</td>

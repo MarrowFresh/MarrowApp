@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { adminApi } from "../lib/apiClient";
 import { useResource } from "../lib/useResource";
+import { orderLabel } from "../lib/orderLabel";
 
 // What customers actually said.
 //
@@ -111,7 +112,7 @@ export default function Reviews() {
                           {score ? stars(score) : "—"}
                         </span>
                         <b>{r.customers?.name || "Customer"}</b>
-                        <span className="muted">#{r.order_no}</span>
+                        <span className="muted">{orderLabel(r)}</span>
                         <span className="muted rv-when">{when(r.feedback_at || r.delivered_at)}</span>
                       </div>
                       {(r.feedback || "").trim()

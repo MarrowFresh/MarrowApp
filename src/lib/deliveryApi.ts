@@ -93,6 +93,10 @@ export interface RiderLine {
 export interface RiderOrder {
   id: string;
   order_no: number;
+  /// The readable order id the customer sees: branch + MMDD + HHMMSS in IST,
+  /// e.g. KPHB1117074209. Null for orders placed before migration 035, and
+  /// while the API is running ahead of it — show orderLabel(), not this.
+  order_code?: string | null;
   status: string;
   customer_name: string;
   customer_phone?: string | null;
