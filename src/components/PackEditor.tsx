@@ -125,7 +125,12 @@ export default function PackEditor({
       {items.map((it, i) => (
         <div className="pk-item" key={it.variant_id}>
           <div>
-            <div className="nm">{it.product_name} <span className="muted">· {it.label}</span></div>
+            <div className="nm">
+              {/* "Curry Cut" alone is ambiguous in a mutton + chicken pack. */}
+              {it.category && !it.product_name.toLowerCase().includes(it.category.toLowerCase())
+                ? `${it.category} ${it.product_name}` : it.product_name}{" "}
+              <span className="muted">· {it.label}</span>
+            </div>
             <div className="sub">
               {inr(livePrice(it))} each{it.available === false ? " · currently unavailable ⚠" : ""}
               {" · "}{inr(livePrice(it) * (Number(it.qty) || 0))}

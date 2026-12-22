@@ -43,6 +43,9 @@ export default function SettingsPage() {
       base_delivery_fee:    num(s.base_delivery_fee),
       base_delivery_km:     num(s.base_delivery_km) > 0 ? num(s.base_delivery_km) : 3,
       per_km_fee:           num(s.per_km_fee),
+      // Only once migration 037 has added the column (the row then carries it);
+      // sending it before would make the whole save fail.
+      ...(s.road_factor !== undefined ? { road_factor: num(s.road_factor) >= 1 ? num(s.road_factor) : 1 } : {}),
       free_delivery_amount: num(s.free_delivery_amount),
       free_delivery_weight: num(s.free_delivery_weight),
       packing_fee_enabled:  !!s.packing_fee_enabled,
@@ -121,6 +124,20 @@ export default function SettingsPage() {
                 onChange={(e) => set({ max_delivery_km: e.target.value })} />
             </div>
           </div>
+
+          {s.road_factor !== undefined && (
+            <div style={{ marginTop: 12 }}>
+              <label>Road distance factor</label>
+              <input type="number" step="0.05" min="1" max="3" style={{ width: 110 }} value={s.road_factor ?? ""}
+                onChange={(e) => set({ road_factor: e.target.value })} />
+              <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                The app measures a straight line from the shop; Google Maps and the rider go by road.
+                Every km on this page is <b>straight line × this factor</b>. 1 = straight line.
+                Around KPHB about <b>1.6</b> matches Google Maps (3 km straight ≈ 5 km by road).
+                When you change it, enter the km above as road km in the same save.
+              </p>
+            </div>
+          )}
 
           {/* Show the shopkeeper what they've just built, at real distances. */}
           <div className="fee-preview">
