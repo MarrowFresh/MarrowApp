@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminApi } from "../lib/apiClient";
 import { productImage } from "../lib/productImage";
+import PackEditor from "../components/PackEditor";
 
 import { STATUS, statusOf, applyStatus, packStatus, type ProductStatus } from "../lib/productStatus";
 
@@ -56,6 +57,8 @@ export default function ProductEdit() {
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState<ProductStatus>("available");
+  // Whether the server already knows this is a pack — contents can only be saved then.
+  const [wasPack, setWasPack] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -68,6 +71,7 @@ export default function ProductEdit() {
         setP(row);
         setVariants(vs);
         setStatus(statusOf(row));
+        setWasPack(row.is_pack === true);
         setSubs(s as Row[]);
       })
       .catch((e) => alive && setErr(e?.message || "Could not load this product"))
@@ -117,7 +121,11 @@ export default function ProductEdit() {
         seo_title: p.seo_title || null,
         seo_description: p.seo_description || null,
         sort_order: num(p.sort_order) ?? 99,
+        is_pack: !!p.is_pack,
+        available_from: p.available_from || null,
+        available_to: p.available_to || null,
       });
+      setWasPack(!!p.is_pack);
 
       for (const v of variants) {
         await adminApi.updateVariant(v.id, {
@@ -157,6 +165,7 @@ export default function ProductEdit() {
     (s) => s.categories?.name === p.category || s.name === p.category
   );
   const shownPacks = variants.filter((v) => v.hidden !== true);
+  const packVarIdx = variants.findIndex((v) => v.hidden !== true);
   const preview = shownPacks.find((v) => v.available !== false) || shownPacks[0] || variants[0] || {};
 
   return (
@@ -210,6 +219,37 @@ export default function ProductEdit() {
               </div>
             </div>
           </section>
+
+          <section className="panel">
+            <div className="strip"><h2>Pack &amp; sale dates</h2><span className="rule" /></div>
+            <label style={{ display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
+              <input type="checkbox" checked={!!p.is_pack} style={{ width: 20, height: 20 }}
+                onChange={(e) => set({ is_pack: e.target.checked,
+                  ...(e.target.checked && !p.unit ? { unit: "1 pack" } : {}) })} />
+              <b>This is a pack</b> <span className="pe-opt">— a bundle of other products at one price</span>
+            </label>
+            <div className="pe-grid two" style={{ marginTop: 14 }}>
+              <div><label>On sale from <span className="pe-opt">— optional</span></label>
+                <input type="date" value={p.available_from || ""}
+                  onChange={(e) => set({ available_from: e.target.value || null })} /></div>
+              <div><label>On sale until <span className="pe-opt">— optional, inclusive</span></label>
+                <input type="date" value={p.available_to || ""} min={p.available_from || undefined}
+                  onChange={(e) => set({ available_to: e.target.value || null })} /></div>
+            </div>
+            <div className="pe-hint">Outside these dates the product disappears from the website and WhatsApp and can’t be ordered. Leave empty for always on sale.</div>
+          </section>
+
+          {p.is_pack && !wasPack && (
+            <section className="panel">
+              <div className="strip"><h2>What’s inside</h2><span className="rule" /></div>
+              <div className="pk-note">Press <b>Save changes</b> first so this becomes a pack — then you can choose what’s inside.</div>
+            </section>
+          )}
+          {p.is_pack && wasPack && (
+            <PackEditor packId={id}
+              packPrice={packVarIdx >= 0 ? (variants[packVarIdx].price ?? "") : ""}
+              onPriceChange={(v) => packVarIdx >= 0 && setVar(packVarIdx, { price: v })} />
+          )}
 
           <section className="panel">
             {/* One question, four answers. Three separate switches could

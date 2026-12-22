@@ -715,3 +715,23 @@ td.r, th.r { text-align: right; white-space: nowrap; }
 
 /* The total row of a breakdown table. */
 tr.tot td { border-top: 2px solid var(--espresso, #3A2A20); padding-top: 9px; }
+
+/* ── Packs v1 ─────────────────────────────────────────────────────────── */
+.pk-item { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line, #e7dfd0); }
+.pk-item .nm { font-weight: 600; }
+.pk-item .sub { font-size: 12px; color: var(--muted); }
+.pk-item .ctl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.pk-item .ctl input { width: 72px; }
+.pk-add { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; padding: 12px; background: rgba(0,0,0,.03); border-radius: 10px; }
+.pk-add .r { display: flex; gap: 8px; flex-wrap: wrap; }
+.pk-add select, .pk-add input { flex: 1; min-width: 140px; }
+.pk-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: center; }
+.pk-sum > div { padding: 10px 6px; border-radius: 10px; background: rgba(0,0,0,.04); }
+.pk-sum b { display: block; font-size: 17px; }
+.pk-sum span { font-size: 11.5px; color: var(--muted); }
+.pk-warn { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: #fde2b3; color: #6b4306; font-size: 13px; }
+.pk-note { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(0,0,0,.05); font-size: 13px; }
+.pk-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--terracotta, #b4532a); color: #fff; margin-left: 6px; vertical-align: middle; }
+.pk-win { font-size: 11px; color: var(--muted); }
+.pk-win.off { color: var(--bad, #b3261e); font-weight: 600; }
+@media (max-width: 560px) { .pk-item { grid-template-columns: 1fr; } .pk-item .ctl { justify-content: flex-start; } }

@@ -5,7 +5,7 @@
 // sent as a Bearer on every /api/admin/* call. A 401 clears the session so the app
 // falls back to the login screen.
 import { useSyncExternalStore } from "react";
-import type { Order, OrderStatus } from "./types";
+import type { Order, OrderStatus, PackItem, PackItemsSaved } from "./types";
 
 // Empty base = same-origin (the admin is served from the backend itself), so calls
 // go to a relative "/api/...". Set VITE_API_BASE only when hosting the admin on a
@@ -251,6 +251,12 @@ export const adminApi = {
   deleteVariant: (id: string) => send(`admin/variants/${encodeURIComponent(id)}`, "DELETE"),
   updateVariant: (id: string, v: Record<string, unknown>) =>
     send(`admin/variants/${encodeURIComponent(id)}`, "PATCH", v),
+
+  // Packs v1: the contents of a pack product. PUT replaces the whole list.
+  getPackItems: (productId: string) =>
+    getJson<PackItem[]>(`admin/products/${encodeURIComponent(productId)}/pack-items`),
+  savePackItems: (productId: string, items: { variant_id: string; qty: number }[]) =>
+    sendJson<PackItemsSaved | PackItem[]>(`admin/products/${encodeURIComponent(productId)}/pack-items`, "PUT", items),
 
   resendReceipt: (id: string) =>
     send(`admin/orders/${encodeURIComponent(id)}/receipt`, "POST"),

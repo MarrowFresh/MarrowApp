@@ -15,6 +15,30 @@ export interface Product {
   price: number;
   weight_kg: number;
   available: boolean;
+  is_pack?: boolean;
+  available_from?: string | null;  // yyyy-mm-dd, inclusive (IST)
+  available_to?: string | null;
+}
+
+/** One component line of a pack (GET admin/products/{id}/pack-items). */
+export interface PackItem {
+  variant_id: string;
+  qty: number;
+  sort_order?: number;
+  label: string;
+  product_id: string;
+  product_name: string;
+  category?: string;
+  price: number;
+  weight_g?: number;
+  available?: boolean;
+}
+
+/** PUT pack-items may answer with the list plus totals (contract), or just the list. */
+export interface PackItemsSaved {
+  items?: PackItem[];
+  separate_price?: number;
+  pack_contents?: string;
 }
 
 export interface Combo {

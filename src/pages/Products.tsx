@@ -284,7 +284,7 @@ export default function Products() {
 
                   const rows = variants.length === 0 ? [(
                     <tr key={p.id}>
-                      <td><b>{p.name}</b></td>
+                      <td><b>{p.name}</b>{p.is_pack && <span className="pk-tag">Pack</span>}<SaleWindow p={p} /></td>
                       <td colSpan={4} className="muted"><i>no packs — add one before it can be sold</i></td>
                       {productCell}
                     </tr>
@@ -295,8 +295,9 @@ export default function Products() {
                       <tr key={v.id}>
                         {i === 0 && (
                           <td rowSpan={variants.length}>
-                            <b>{p.name}</b>
+                            <b>{p.name}</b>{p.is_pack && <span className="pk-tag">Pack</span>}
                             <div className="muted" style={{ fontSize: 11 }}>from {inr(p.price)}</div>
+                            <SaleWindow p={p} />
                           </td>
                         )}
                         <td className="muted nowrap">{v.label || `${v.weight_g}g`}</td>
@@ -399,6 +400,21 @@ export default function Products() {
    A product and its pack sizes are created together: the storefront and the
    bot both price from variants, so a product without them looks fine here and
    breaks at checkout. */
+/// "until 25 Dec" / "Not on sale yet" / "Ended", from yyyy-mm-dd dates (IST day).
+function SaleWindow({ p }: { p: Row }) {
+  const from: string | null = p.available_from || null;
+  const to: string | null = p.available_to || null;
+  if (!from && !to) return null;
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const fmt = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  const notYet = !!from && from > today;
+  const ended = !!to && to < today;
+  const text = notYet ? `Not on sale yet · from ${fmt(from!)}`
+    : ended ? `Ended ${fmt(to!)}`
+    : [from && `from ${fmt(from)}`, to && `until ${fmt(to)}`].filter(Boolean).join(" ");
+  return <div className={"pk-win" + (notYet || ended ? " off" : "")}>{text}</div>;
+}
+
 function AddProduct({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => void }) {
   const [subs, setSubs] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
@@ -408,6 +424,14 @@ function AddProduct({ onAdded, onCancel }: { onAdded: () => void; onCancel: () =
     name: "", category: "", subcategory_id: "", unit: "500g", short_description: "", image_url: "",
   });
   const [variants, setVariants] = useState<Row[]>([{ label: "500g", weight_g: 500, price: "", mrp: "" }]);
+  const [isPack, setIsPack] = useState(false);
+  // A pack has one size, "1 pack"; the server works out its weight from the contents
+  // once they are added, so the weight here is only a placeholder.
+  const togglePack = (on: boolean) => {
+    setIsPack(on);
+    set({ unit: on ? "1 pack" : "500g" });
+    setVariants(on ? [{ label: "1 pack", weight_g: 1000, price: "", mrp: "" }] : [{ label: "500g", weight_g: 500, price: "", mrp: "" }]);
+  };
 
   useEffect(() => { adminApi.getSubcategories().then(setSubs).catch(() => setSubs([])); }, []);
 
@@ -438,6 +462,7 @@ function AddProduct({ onAdded, onCancel }: { onAdded: () => void; onCancel: () =
         available: (f.status || "available") !== "hidden",
         preorder: f.status === "preorder",
         preorder_note: f.preorder_note || null,
+        is_pack: isPack,
         variants: variants.map((v) => ({
           label: v.label || `${v.weight_g}g`,
           weight_g: Number(v.weight_g),
@@ -475,6 +500,12 @@ function AddProduct({ onAdded, onCancel }: { onAdded: () => void; onCancel: () =
             <option value="">— none —</option>
             {subsForCategory.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select></div>
+
+        <div><label>Pack?</label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={isPack} onChange={(e) => togglePack(e.target.checked)} /> This is a pack
+          </label>
+          {isPack && <div className="pe-hint">Size “1 pack”. After adding, open Edit to choose what’s inside.</div>}</div>
 
         <div><label>Unit label</label>
           <input style={{ width: 90 }} value={f.unit} onChange={(e) => set({ unit: e.target.value })} /></div>
