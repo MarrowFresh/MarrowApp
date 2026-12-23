@@ -113,6 +113,9 @@ export default function Orders() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, setStatus] = useState<"" | OrderStatus>("");
+  // Delivery slot filter (migration 038): "" all, "__now" for now-orders, or
+  // one slot's wording, e.g. "Wed 24 Dec, 5–7 PM".
+  const [when, setWhen] = useState("");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
 
@@ -127,6 +130,8 @@ export default function Orders() {
       // Drafts only appear when explicitly asked for.
       if (o.status === DRAFT && status !== DRAFT) return false;
       if (status && o.status !== status) return false;
+      if (when === "__now" && o.scheduled_until) return false;
+      if (when && when !== "__now" && o.delivery_window !== when) return false;
 
       if (fromMs !== null || toMs !== null) {
         const t = o.created_at ? new Date(o.created_at).getTime() : NaN;
@@ -143,7 +148,23 @@ export default function Orders() {
       }
       return true;
     });
-  }, [db.orders, q, from, to, status]);
+  }, [db.orders, q, from, to, status, when]);
+
+  // Upcoming slots that have orders, soonest first, with how many — the
+  // shop's "what do we cut for 5–7 PM" list.
+  const slotChoices = useMemo(() => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const by = new Map<string, { at: number; n: number }>();
+    for (const o of db.orders as Order[]) {
+      if (!o.delivery_window || !o.scheduled_until || !o.scheduled_for) continue;
+      if (o.status === DRAFT || o.status === "Cancelled") continue;
+      const at = new Date(o.scheduled_for).getTime();
+      if (at < today.getTime()) continue;
+      const cur = by.get(o.delivery_window);
+      by.set(o.delivery_window, { at, n: (cur?.n ?? 0) + 1 });
+    }
+    return [...by.entries()].sort((a, b) => a[1].at - b[1].at).map(([w, v]) => ({ w, n: v.n }));
+  }, [db.orders]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pageCount);
@@ -152,10 +173,10 @@ export default function Orders() {
 
   // Any filter change puts you back on page 1 — otherwise you can land on a page
   // that no longer exists and see an empty table.
-  useEffect(() => { setPage(1); }, [q, from, to, status, pageSize]);
+  useEffect(() => { setPage(1); }, [q, from, to, status, when, pageSize]);
 
-  const anyFilter = q !== "" || from !== "" || to !== "" || status !== "";
-  const clearAll = () => { setQ(""); setFrom(""); setTo(""); setStatus(""); };
+  const anyFilter = q !== "" || from !== "" || to !== "" || status !== "" || when !== "";
+  const clearAll = () => { setQ(""); setFrom(""); setTo(""); setStatus(""); setWhen(""); };
 
   const quickRange = (days: number) => {
     const end = new Date();
@@ -319,6 +340,15 @@ export default function Orders() {
             <option value={DRAFT}>Draft (unconfirmed website carts)</option>
           </select>
         </div>
+        <div className="filter-field">
+          <label htmlFor="f-when">Delivery</label>
+          <select id="f-when" value={when} onChange={(e) => setWhen(e.target.value)}>
+            <option value="">All</option>
+            <option value="__now">Now (not a slot)</option>
+            {slotChoices.map((s) => <option key={s.w} value={s.w}>🕒 {s.w} ({s.n})</option>)}
+            {when && when !== "__now" && !slotChoices.some((s) => s.w === when) && <option value={when}>🕒 {when}</option>}
+          </select>
+        </div>
 
         <div className="filter-actions">
           <button className="btn sm ghost" onClick={() => quickRange(1)}>Today</button>
@@ -436,7 +466,14 @@ export default function Orders() {
                         {/* Taken while the shop was shut. Without this the night's
                             orders look identical to the morning's, and the one that
                             has been waiting since 11pm gets cut last. */}
-                        {o.scheduled_for && (
+                        {/* Booked into a delivery slot (or "Now") — migration 038. */}
+                        {o.delivery_window && (
+                          <div className={"slot-badge" + (o.scheduled_until ? "" : " now")}
+                            title={o.scheduled_until ? "Delivery slot booked by the customer" : "Delivery now"}>
+                            {o.scheduled_until ? "🕒 " + o.delivery_window : "⚡ Now"}
+                          </div>
+                        )}
+                        {o.scheduled_for && !o.scheduled_until && (
                           <div className="pre-for" title={`Ordered while closed — prepare at ${new Date(o.scheduled_for).toLocaleString("en-IN")}`}>
                             ⏳ for {new Date(o.scheduled_for).toLocaleString("en-IN",
                               { hour: "numeric", minute: "2-digit", hour12: true })}

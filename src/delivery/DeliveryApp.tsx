@@ -208,7 +208,10 @@ function OrderCard({ o, onDone }: { o: RiderOrder; onDone: () => void }) {
           this one, where it is the only one that can be acted on. */}
       {o.instructions && <div className="dnote">🗣 {o.instructions}</div>}
 
-      {o.scheduled_for && (
+      {o.delivery_window && o.scheduled_until && (
+        <div className="dsched">🕒 Deliver {o.delivery_window}</div>
+      )}
+      {o.scheduled_for && !o.scheduled_until && (
         <div className="dsched">
           ⏳ Due {new Date(o.scheduled_for).toLocaleString("en-IN", {
             hour: "numeric", minute: "2-digit", day: "numeric", month: "short",

@@ -136,6 +136,10 @@ export interface Order {
   /// Set when the order arrived outside opening hours: the time it is to be
   /// prepared, not the time it was placed. Null for an ordinary order.
   scheduled_for?: string | null;
+  // The delivery slot booked (migration 038): its end, and the wording the
+  // customer saw — "Wed 24 Dec, 5–7 PM" or "Now (40–50 min)".
+  scheduled_until?: string | null;
+  delivery_window?: string | null;
   cancel_reason?: string | null;
   cancelled_at?: string | null;
   /// What the customer asked for in their own words, from the website's

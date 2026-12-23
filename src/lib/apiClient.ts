@@ -217,6 +217,65 @@ export async function createAdminOrder(body: Record<string, unknown>): Promise<a
   return res.json();
 }
 
+// ─── Delivery slots (migration 038) ───────────────────────────────────────────
+
+export interface DeliverySlot {
+  id: string;
+  name: string | null;
+  start_time: string;          // "17:00:00"
+  end_time: string;
+  days: number[] | null;       // 0 = Sunday … 6 = Saturday; null = every day
+  capacity: number;
+  cutoff_minutes: number;
+  active: boolean;
+  sort_order: number;
+}
+
+/// One bookable time as customers see it — also what a phone order can pick.
+export interface SlotOption {
+  id: string;                  // "now" or "<slot id>@yyyy-MM-dd"
+  slot_id?: string | null;
+  kind?: "now" | "slot";
+  label: string;               // "Today, 5–7 PM"
+  date: string;
+  available: boolean;
+  reason: string | null;       // "Full" | "Closed for orders"
+  left: number | null;
+}
+
+/// Like sendJson, but a refusal carries the server's own sentence ("The slot
+/// has to end after it starts.") instead of "API … → 400".
+async function sendReadable<T>(path: string, method: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 401) {
+    auth.logout();
+    throw new Error("Session expired. Please sign in again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || `Could not save (${res.status}).`);
+  return data as T;
+}
+
+export const slotsApi = {
+  list: () => sendReadable<{ slots: DeliverySlot[]; preview: SlotOption[] }>("admin/delivery-slots", "GET"),
+  create: (s: Partial<DeliverySlot>) => sendReadable<unknown>("admin/delivery-slots", "POST", s),
+  update: (id: string, s: Partial<DeliverySlot>) =>
+    sendReadable<unknown>(`admin/delivery-slots/${encodeURIComponent(id)}`, "PATCH", s),
+  remove: (id: string) => sendReadable<unknown>(`admin/delivery-slots/${encodeURIComponent(id)}`, "DELETE"),
+  /// The three customer-facing slot settings. Saved through the settings
+  /// endpoint, which checks them and only touches the keys sent.
+  saveSettings: (v: { instant_max_km?: number; booking_days?: number; instant_eta_text?: string }) =>
+    sendReadable<unknown>("admin/settings", "PUT", v),
+};
+
 export const adminApi = {
   // Launch. getLaunch is public (no token) so the same call works from the site.
   getLaunch: () => getJson<any>("launch"),
@@ -348,6 +407,9 @@ export interface OrderDetail {
   cancelled_at?: string | null;
   cancelled_by?: string | null;
   scheduled_for?: string | null;
+  // The delivery slot booked (migration 038), as the customer saw it.
+  scheduled_until?: string | null;
+  delivery_window?: string | null;
   payment_method: string;
   payment_status: string;
   coupon_code?: string | null;

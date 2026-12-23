@@ -149,6 +149,11 @@ export default function OrderDetail() {
             <span className={"pill " + order.status.replace(/[\/ ].*/, "")}>{order.status}</span>
             <span className="muted" style={{ marginLeft: 10 }}>{when(order.created_at)}</span>
           </div>
+          {order.delivery_window && (
+            <div className={"slot-badge" + (order.scheduled_until ? "" : " now")} style={{ marginTop: 6, fontSize: 13 }}>
+              {order.scheduled_until ? "🕒 Deliver " + order.delivery_window : "⚡ " + order.delivery_window}
+            </div>
+          )}
         </div>
         <div style={{ paddingTop: 20 }}>
           {order.status === "New" ? (

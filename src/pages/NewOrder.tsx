@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { adminApi, quoteOrder, createAdminOrder } from "../lib/apiClient";
+import { adminApi, quoteOrder, createAdminOrder, slotsApi, type SlotOption } from "../lib/apiClient";
 
 // Orders the shop takes on the phone.
 //
@@ -52,6 +52,13 @@ export default function NewOrder() {
   const [packOverride, setPackOverride] = useState<string>("");
   const [adjustment, setAdjustment] = useState<string>("");
   const [note, setNote] = useState("");
+  // When to deliver: "" = now, as phone orders always were, or a slot option.
+  // The shop may book a full or closing slot — its call, it's on the phone.
+  const [slotChoice, setSlotChoice] = useState("");
+  const [slotOptions, setSlotOptions] = useState<SlotOption[]>([]);
+  useEffect(() => {
+    slotsApi.list().then((r) => setSlotOptions(r.preview || [])).catch(() => setSlotOptions([]));
+  }, []);
 
   const [quote, setQuote] = useState<Row | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -192,6 +199,7 @@ export default function NewOrder() {
         packing_fee: packOverride !== "" ? Number(packOverride) : null,
         adjustment: Number(adjustment) || 0,
         note: note.trim() || null,
+        delivery_slot: slotChoice || null,
       });
       navigate(`/orders/${r.id}`);
     } catch (e) {
@@ -315,6 +323,18 @@ export default function NewOrder() {
               <div><label>Distance from shop (km)</label>
                 <input type="number" step="0.1" value={km} onChange={(e) => setKm(e.target.value)} />
                 <div className="pe-hint">Sets the delivery band. A phone order has no GPS pin, so this is typed.</div></div>
+              {slotOptions.length > 0 && (
+                <div style={{ gridColumn: "1/-1" }}><label>Deliver</label>
+                  <select value={slotChoice} onChange={(e) => setSlotChoice(e.target.value)}>
+                    <option value="">Now</option>
+                    {slotOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}{!o.available && o.reason ? ` — ${o.reason.toLowerCase()}` : o.left != null ? ` — ${o.left} left` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pe-hint">Book a delivery slot, or leave on Now. Full slots can still be booked from here.</div></div>
+              )}
             </div>
           </section>
         </div>

@@ -111,6 +111,9 @@ export interface RiderOrder {
   instructions?: string | null;
   /** When a pre-order is due, for orders taken while the shop was shut. */
   scheduled_for?: string | null;
+  /** The delivery slot booked, as the customer saw it (migration 038). */
+  scheduled_until?: string | null;
+  delivery_window?: string | null;
   distance_km: number;
   /** Exact delivery pin, when the order captured one. */
   lat?: number | null;
