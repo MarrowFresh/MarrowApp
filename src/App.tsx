@@ -12,6 +12,7 @@ import Broadcast from "./pages/Broadcast";
 import Coupons from "./pages/Coupons";
 import Rules from "./pages/Rules";
 import Slots from "./pages/Slots";
+import SlotBoard from "./pages/SlotBoard";
 import Banners from "./pages/Banners";
 import Contacts from "./pages/Contacts";
 import SettingsPage from "./pages/Settings";
@@ -43,6 +44,7 @@ function Sidebar() {
         <NavLink to="/" end className={link}>📊 Dashboard</NavLink>
         <NavLink to="/new" className={link}>➕ New Order</NavLink>
         <NavLink to="/orders" className={link}>🧾 Orders</NavLink>
+        <NavLink to="/slot-board" className={link}>📋 Slot board</NavLink>
         <NavLink to="/products" className={link}>🥩 Products</NavLink>
         <NavLink to="/reviews" className={link}>⭐ Reviews</NavLink>
         <NavLink to="/broadcast" className={link}>📣 Broadcast</NavLink>
@@ -80,6 +82,7 @@ function AdminLayout() {
           <Route path="/new" element={<NewOrder />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
+          <Route path="/slot-board" element={<SlotBoard />} />
           <Route path="/products" element={<Products />} />
           <Route path="/products/:id" element={<ProductEdit />} />
           <Route path="/reviews" element={<Reviews />} />
