@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminApi } from "../lib/apiClient";
 import { productImage } from "../lib/productImage";
 import PackEditor from "../components/PackEditor";
+import { gramsFromLabel } from "../lib/sizes";
 
 import { STATUS, statusOf, applyStatus, packStatus, type ProductStatus } from "../lib/productStatus";
 
@@ -29,7 +30,7 @@ const inr = (n: number) => "₹" + Number(n || 0).toLocaleString("en-IN");
 const SOLD_BY = [
   { id: "weight", label: "Weight", hint: "Cut to the weight ordered — what you see is what you get." },
   { id: "gross",  label: "Live / gross", hint: "The customer is charged before cutting." },
-  { id: "piece",  label: "Pieces", hint: "The pack is a count. The grams say roughly what that count weighs." },
+  { id: "piece",  label: "Pieces", hint: "Each size is a count. The grams say roughly what that count weighs." },
 ];
 
 /// "≈ 600–700g dressed", or "" when nothing is lost.
@@ -57,6 +58,12 @@ export default function ProductEdit() {
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState<ProductStatus>("available");
+  // Set by the pack contents editor so Save changes saves the contents too.
+  const packSave = useRef<(() => Promise<boolean>) | null>(null);
+  const registerPackSave = useCallback((fn: (() => Promise<boolean>) | null) => { packSave.current = fn; }, []);
+  // A new size added from this page (saved straight away, like on the list).
+  const [newSize, setNewSize] = useState<Row>({ label: "", weight_g: "", price: "" });
+  const [addingSize, setAddingSize] = useState(false);
   // Whether the server already knows this is a pack — contents can only be saved then.
   const [wasPack, setWasPack] = useState(false);
 
@@ -83,6 +90,30 @@ export default function ProductEdit() {
   if (!p) return <div className="panel"><p style={{ color: "var(--bad)" }}>{err || "Not found"}</p></div>;
 
   const set = (patch: Row) => { setP((c) => ({ ...c!, ...patch })); setSaved(false); };
+
+  const addSize = async () => {
+    const label = String(newSize.label || "").trim();
+    const grams = Number(newSize.weight_g);
+    const price = Number(newSize.price);
+    if (!label || !(grams > 0) || !(price > 0)) {
+      setErr("A new size needs a name (like 1kg), its weight in grams and a price."); return;
+    }
+    if (variants.some((v) => String(v.label || "").trim().toLowerCase() === label.toLowerCase())) {
+      setErr(`There is already a “${label}” size.`); return;
+    }
+    setAddingSize(true); setErr(null);
+    try {
+      await adminApi.addVariant(id, { label, weight_g: grams, price });
+      // Add only the new row, so unsaved edits to the other sizes stay.
+      const row = await adminApi.getProduct(id);
+      const known = new Set(variants.map((v) => v.id));
+      const fresh = (row.product_variants || []).filter((v: Row) => !known.has(v.id));
+      setVariants((vs) => [...vs, ...fresh]);
+      setNewSize({ label: "", weight_g: "", price: "" });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not add the size");
+    } finally { setAddingSize(false); }
+  };
   const setVar = (i: number, patch: Row) => {
     setVariants((v) => v.map((x, j) => (j === i ? { ...x, ...patch } : x)));
     setSaved(false);
@@ -141,6 +172,11 @@ export default function ProductEdit() {
           available: status === "soldout" ? false : v.available !== false,
           hidden: v.hidden === true,
         });
+      }
+      // One button for the whole pack: its contents go with everything else.
+      if (packSave.current && !(await packSave.current())) {
+        setErr("Saved, except the pack contents — see the message under What’s inside.");
+        return;
       }
       setSaved(true);
     } catch (e) {
@@ -248,7 +284,8 @@ export default function ProductEdit() {
           {p.is_pack && wasPack && (
             <PackEditor packId={id}
               packPrice={packVarIdx >= 0 ? (variants[packVarIdx].price ?? "") : ""}
-              onPriceChange={(v) => packVarIdx >= 0 && setVar(packVarIdx, { price: v })} />
+              onPriceChange={(v) => packVarIdx >= 0 && setVar(packVarIdx, { price: v })}
+              registerSave={registerPackSave} />
           )}
 
           <section className="panel">
@@ -268,9 +305,9 @@ export default function ProductEdit() {
             </div>
             {status === "soldout" && (
               <div className="pe-hint">
-                Saving this switches <b>every</b> pack to sold out. To mark just one
+                Saving this switches <b>every</b> size to sold out. To mark just one
                 size — the 250g but not the 500g — leave this on <b>Available now</b>
-                and use the Sold out button on that pack below.
+                and use the Sold out button on that size below.
               </div>
             )}
             {p.preorder && (
@@ -310,8 +347,8 @@ export default function ProductEdit() {
             </div>
             {soldBy !== "weight" && (
               <div className="pe-legend">
-                → How much a customer actually gets is set <b>per pack</b>, in grams, in
-                {" "}<b>Packs &amp; prices</b> below — a 1kg bird and a 1.5kg bird don’t lose the same amount.
+                → How much a customer actually gets is set <b>per size</b>, in grams, in
+                {" "}<b>Sizes &amp; prices</b> below — a 1kg bird and a 1.5kg bird don’t lose the same amount.
               </div>
             )}
           </section>
@@ -360,7 +397,7 @@ export default function ProductEdit() {
           </section>
 
           <section className="panel">
-            <div className="strip"><h2>Packs &amp; prices</h2><span className="rule" /></div>
+            <div className="strip"><h2>Sizes &amp; prices</h2><span className="rule" /></div>
             <div className="pe-tbl">
               <table>
                 <thead>
@@ -421,6 +458,25 @@ export default function ProductEdit() {
                 </tbody>
               </table>
             </div>
+            {!p.is_pack && (
+              <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginTop: 12 }}>
+                <div><label>New size</label>
+                  <input style={{ width: 100 }} placeholder="e.g. 1kg" value={newSize.label}
+                    onChange={(e) => {
+                      const label = e.target.value; const g = gramsFromLabel(label);
+                      setNewSize((c) => ({ ...c, label, ...(g ? { weight_g: g } : {}) }));
+                    }} /></div>
+                <div><label>Grams</label>
+                  <input type="number" style={{ width: 84 }} value={newSize.weight_g}
+                    onChange={(e) => setNewSize((c) => ({ ...c, weight_g: e.target.value }))} /></div>
+                <div><label>Price ₹</label>
+                  <input type="number" style={{ width: 84 }} value={newSize.price}
+                    onChange={(e) => setNewSize((c) => ({ ...c, price: e.target.value }))} /></div>
+                <button className="btn sm accent" disabled={addingSize} onClick={addSize}>
+                  {addingSize ? "Adding…" : "＋ Add size"}
+                </button>
+              </div>
+            )}
             {soldBy !== "weight" && (
               <div className="pe-legend">
                 → <b>Customer gets</b> is the real weight after cutting. Leave both empty when nothing is lost.

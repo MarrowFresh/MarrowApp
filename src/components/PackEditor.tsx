@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { adminApi } from "../lib/apiClient";
 import type { PackItem } from "../lib/types";
 
@@ -9,16 +9,21 @@ const MAX_QTY = 50;
 
 /// "What's inside" editor for a pack product.
 ///
-/// Contents are saved on their own (PUT pack-items) with the "Save contents"
-/// button — they are NOT part of the main Save changes. The pack's price is the
-/// pack's own variant price, edited here for convenience and saved with the
-/// main Save button.
+/// On the product page the contents are saved by the page's own Save changes
+/// (through registerSave), and by the "Save contents" button here. The pack's
+/// price is the pack's own variant price, edited here for convenience.
+///
+/// draft: used by Create pack before the pack exists. Nothing is loaded or
+/// saved here; the list is handed up through onItemsChange.
 export default function PackEditor({
-  packId, packPrice, onPriceChange,
+  packId, packPrice, onPriceChange, draft = false, onItemsChange, registerSave,
 }: {
-  packId: string;
+  packId?: string;
   packPrice: number | string;
   onPriceChange: (v: string) => void;
+  draft?: boolean;
+  onItemsChange?: (items: PackItem[]) => void;
+  registerSave?: (fn: (() => Promise<boolean>) | null) => void;
 }) {
   const [items, setItems] = useState<PackItem[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -33,6 +38,8 @@ export default function PackEditor({
 
   useEffect(() => {
     let alive = true;
+    adminApi.getProducts().then((r) => alive && setProducts(r || [])).catch(() => {});
+    if (draft || !packId) { setLoading(false); return () => { alive = false; }; }
     adminApi.getPackItems(packId)
       .then((r) => alive && setItems(Array.isArray(r) ? r : []))
       .catch((e) => alive && setMsg(
@@ -40,9 +47,8 @@ export default function PackEditor({
           ? "Pack contents are not available yet (the server update hasn’t been released). You can still set the price; contents will work once it is."
           : "Could not load the pack contents: " + (e?.message || "error")))
       .finally(() => alive && setLoading(false));
-    adminApi.getProducts().then((r) => alive && setProducts(r || [])).catch(() => {});
     return () => { alive = false; };
-  }, [packId]);
+  }, [packId, draft]);
 
   // Components: real products only — never a pack, never this one.
   const choices = useMemo(
@@ -66,7 +72,7 @@ export default function PackEditor({
   const price = Number(packPrice) || 0;
   const saving = separate - price;
 
-  const change = (next: PackItem[]) => { setItems(next); setDirty(true); setOk(false); };
+  const change = (next: PackItem[]) => { setItems(next); setDirty(true); setOk(false); onItemsChange?.(next); };
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= items.length) return;
@@ -90,10 +96,12 @@ export default function PackEditor({
     setPickV(""); setPickQ("1");
   };
 
-  const save = async () => {
-    if (items.length < 1) { setMsg("Add at least one item before saving the contents."); return; }
+  /// Saves the contents; true when saved (or nothing to save).
+  const save = async (): Promise<boolean> => {
+    if (draft || !packId) return true;
+    if (items.length < 1) { setMsg("Add at least one item before saving the contents."); return false; }
     if (items.some((x) => !(Number(x.qty) > 0 && Number(x.qty) <= MAX_QTY))) {
-      setMsg(`Every quantity must be more than 0 and at most ${MAX_QTY}.`); return;
+      setMsg(`Every quantity must be more than 0 and at most ${MAX_QTY}.`); return false;
     }
     setBusy(true); setMsg(null);
     try {
@@ -101,6 +109,7 @@ export default function PackEditor({
       const list = Array.isArray(r) ? r : (r?.items || r?.pack_items);
       if (Array.isArray(list)) setItems(list);
       setDirty(false); setOk(true);
+      return true;
     } catch (e) {
       const m = String((e as Error)?.message || "");
       setMsg(/→ (404|500|502|503)/.test(m)
@@ -108,15 +117,27 @@ export default function PackEditor({
         : /→ 400/.test(m)
           ? "The server rejected these contents — check quantities, that no item is itself a pack, and that the pack is switched on and saved first."
           : "Could not save the contents: " + m);
+      return false;
     } finally { setBusy(false); }
   };
+
+  // The page's Save changes saves the contents too, when they changed — one
+  // button for the whole pack. The ref keeps the latest list in reach.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    if (!registerSave) return;
+    registerSave(() => (dirtyRef.current ? saveRef.current() : Promise.resolve(true)));
+    return () => registerSave(null);
+  }, [registerSave]);
 
   return (
     <section className="panel">
       <div className="strip"><h2>What’s inside</h2><span className="rule" /></div>
       <div className="pe-hint" style={{ marginTop: 0 }}>
-        Pick the products that make up this pack. Give the pack <b>one</b> size labelled “1 pack” (unit “1 pack”) in
-        <b> Packs &amp; prices</b> below — its selling price is the pack price.
+        Pick a product, its size and how many, then press <b>＋ Add to pack</b>. Repeat for each item.
       </div>
 
       {msg && <div className="pk-note">{msg}</div>}
@@ -179,14 +200,14 @@ export default function PackEditor({
       {items.length > 0 && price > 0 && price >= separate && (
         <div className="pk-warn">⚠ The pack price ({inr(price)}) is not lower than buying separately ({inr(separate)}). Customers would save nothing.</div>
       )}
-      <div className="pe-hint">The pack price is saved with <b>Save changes</b> at the top/bottom of the page.</div>
-
-      <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 12, alignItems: "center" }}>
-        {dirty && <span className="muted" style={{ fontSize: 12 }}>Contents not saved yet</span>}
-        <button className="btn primary" disabled={busy || !dirty} onClick={save}>
-          {busy ? "Saving…" : ok && !dirty ? "✓ Contents saved" : "Save contents"}
-        </button>
-      </div>
+      {!draft && (
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 12, alignItems: "center" }}>
+          {dirty && <span className="muted" style={{ fontSize: 12 }}>Not saved yet — press Save changes</span>}
+          <button className="btn" disabled={busy || !dirty} onClick={save}>
+            {busy ? "Saving…" : ok && !dirty ? "✓ Contents saved" : "Save contents"}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

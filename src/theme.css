@@ -735,3 +735,8 @@ tr.tot td { border-top: 2px solid var(--espresso, #3A2A20); padding-top: 9px; }
 .pk-win { font-size: 11px; color: var(--muted); }
 .pk-win.off { color: var(--bad, #b3261e); font-weight: 600; }
 @media (max-width: 560px) { .pk-item { grid-template-columns: 1fr; } .pk-item .ctl { justify-content: flex-start; } }
+
+/* Create pack / Add product: numbered steps down one form. */
+.cp-step { display: flex; align-items: center; gap: 8px; margin: 20px 0 8px; font-weight: 700; font-size: 14.5px; }
+.cp-step > span:first-child { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #b5532c); color: #fff; font-size: 12px; }
+.pk-ok { background: #dff3e4; color: #1b5e2b; }
