@@ -446,9 +446,18 @@ export interface ChatSummary {
 export interface ChatMessage { at: string; from: "customer" | "shop" | "bot"; text: string; by: string | null }
 export interface ChatThread { phone: string; name: string | null; can_reply: boolean; waiting: boolean; messages: ChatMessage[] }
 
+export type ChatKind = "text" | "location" | "qr";
+export interface ChatTemplate { key: string; title: string; kind: ChatKind; text: string }
+export interface ChatTemplatesResponse {
+  templates: ChatTemplate[];
+  signature: string;
+  context: { eta: string; hours: string; km: string };
+}
+
 export const chatsApi = {
   list: () => sendReadable<{ waiting: number; chats: ChatSummary[] }>("admin/chats", "GET"),
   get: (phone: string) => sendReadable<ChatThread>(`admin/chats/${encodeURIComponent(phone)}`, "GET"),
-  reply: (phone: string, text: string) =>
-    sendReadable<{ sent: boolean }>(`admin/chats/${encodeURIComponent(phone)}/reply`, "POST", { text }),
+  reply: (phone: string, text: string, kind: ChatKind = "text", amount?: number) =>
+    sendReadable<{ sent: boolean }>(`admin/chats/${encodeURIComponent(phone)}/reply`, "POST", { text, kind, amount }),
+  templates: () => sendReadable<ChatTemplatesResponse>("admin/chats/templates", "GET"),
 };

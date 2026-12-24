@@ -848,3 +848,32 @@ tr.tot td { border-top: 2px solid var(--espresso, #3A2A20); padding-top: 9px; }
 .wa-bub img{display:block;width:calc(100% - 8px);margin:4px 4px 0;border-radius:7px;aspect-ratio:1.91;object-fit:cover}
 .wa-tx{padding:7px 9px 6px;font-size:14px;line-height:1.35;color:#111b21;white-space:pre-wrap;word-break:break-word}
 .wa-btn{border-top:1px solid #e9edef;color:#027eb5;text-align:center;padding:9px;font-size:14px;font-weight:500}
+
+/* Chats: ready-made replies */
+.ch-compose { border-top: 1px solid var(--line); }
+.ch-compose .ch-reply { border-top: 0; padding-top: 6px; }
+.ch-compose > .ch-err { margin: 6px 10px 0; }
+.ch-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 10px 0; max-height: 96px; overflow-y: auto; }
+.ch-chip { border: 1px solid #e2d3bb; background: #fff7ea; color: inherit; border-radius: 16px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.ch-chip:hover { background: #fdebd0; }
+.ch-chip.on { background: #5a3b22; border-color: #5a3b22; color: #fff; }
+.ch-hint { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 0 10px 10px; font-size: 12px; }
+.ch-blank { color: #b5452a; font-weight: 600; }
+.ch-amt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.ch-amt input { width: 100px; padding: 5px 8px; }
+.ch-amt span { font-weight: 400; color: var(--muted, #6b5d4f); }
+@media (max-width: 820px) {
+  .ch-chips { flex-wrap: nowrap; overflow-x: auto; max-height: none; padding-bottom: 2px; }
+}
+
+/* Settings: chat replies editor */
+.cr-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 10px; }
+.cr-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: #fff; }
+.cr-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.cr-title { flex: 1 1 220px; font-weight: 600; }
+.cr-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; margin: 0; }
+.cr-key input { width: 110px; }
+.cr-btns { display: inline-flex; gap: 4px; margin-left: auto; }
+.cr-btns .btn { padding: 4px 9px; min-width: 0; }
+.cr-item textarea { width: 100%; }
+.cr-warn { color: #b5452a; font-size: 12px; margin-bottom: 4px; }

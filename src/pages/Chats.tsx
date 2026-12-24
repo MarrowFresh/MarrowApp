@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { chatsApi, type ChatSummary, type ChatThread } from "../lib/apiClient";
+import {
+  chatsApi, type ChatKind, type ChatSummary, type ChatTemplate, type ChatTemplatesResponse, type ChatThread,
+} from "../lib/apiClient";
+
+// Same filling-in as the server (ChatTemplates.Render): first name, today's
+// delivery time, hours and radius. Blanks (__) are left for the shop.
+function fillTemplate(t: ChatTemplate, name: string | null | undefined, ctx: ChatTemplatesResponse["context"]) {
+  const first = (name || "").trim().split(/\s+/)[0] || "there";
+  return t.text
+    .replace(/\{name\}/gi, first)
+    .replace(/\{eta\}/gi, ctx.eta)
+    .replace(/\{hours\}/gi, ctx.hours)
+    .replace(/\{km\}/gi, ctx.km)
+    .trim();
+}
+const blanksIn = (s: string) => (s.match(/_{2,}/g) || []).length;
 
 // Customer chats from WhatsApp: what they wrote, what the bot answered on its
 // own, and the shop's replies (typed here or in Telegram). A reply goes to the
@@ -93,14 +108,42 @@ export default function Chats() {
     }
   }, [thread]);
 
+  // Ready-made replies and the closing line, from admin → Settings.
+  const [tpl, setTpl] = useState<ChatTemplatesResponse | null>(null);
+  const [kind, setKind] = useState<ChatKind>("text");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  useEffect(() => { chatsApi.templates().then(setTpl).catch(() => setTpl(null)); }, []);
+
+  const pick = (t: ChatTemplate) => {
+    if (!tpl) return;
+    setDraft(fillTemplate(t, thread?.name, tpl.context));
+    setKind(t.kind);
+    setPicked(t.key);
+    setAmount("");
+    setSendError("");
+  };
+  const clearPick = () => { setKind("text"); setPicked(null); setAmount(""); };
+
+  // A reply is written to one customer — with their name in it. Switching to
+  // another chat starts with an empty box so it can't go to the wrong person.
+  useEffect(() => { setDraft(""); clearPick(); setSendError(""); }, [sel]);
+
+  const amountNum = Number(amount.replace(/[₹,\s]/g, ""));
+  const amountOk = kind !== "qr" || (amountNum > 0 && amountNum <= 100000);
+  const blanks = blanksIn(draft);
+  const canSend = !sending && !!draft.trim() && blanks === 0 && amountOk;
+
   const send = async () => {
-    const text = draft.trim();
-    if (!sel || !text || sending) return;
+    let text = draft.trim();
+    if (!sel || !canSend) return;
+    if (kind === "qr") text = text.replace(/\{amount\}/gi, String(amountNum));
     setSending(true);
     setSendError("");
     try {
-      await chatsApi.reply(sel, text);
+      await chatsApi.reply(sel, text, kind, kind === "qr" ? amountNum : undefined);
       setDraft("");
+      clearPick();
       await Promise.all([loadThread(sel), loadList()]);
     } catch (e) {
       setSendError((e as Error).message);
@@ -118,7 +161,7 @@ export default function Chats() {
         <div>
           <h1>Chats</h1>
           <div className="sub">
-            WhatsApp messages from customers. Your reply goes to them on WhatsApp exactly as you type it.
+            WhatsApp messages from customers. Your reply goes to them on WhatsApp as you type it, with your closing line at the end.
           </div>
         </div>
       </div>
@@ -185,19 +228,40 @@ export default function Chats() {
                   Please <a href={`tel:+${sel}`}>call +{sel}</a>.
                 </div>
               ) : (
-                <div className="ch-reply">
+                <div className="ch-compose">
+                  {tpl && tpl.templates.length > 0 && (
+                    <div className="ch-chips">
+                      {tpl.templates.map((t) => (
+                        <button key={t.key} type="button" title={`Telegram: ${t.key}`}
+                          className={"ch-chip" + (picked === t.key ? " on" : "")} onClick={() => pick(t)}>
+                          {t.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {sendError && <div className="ch-err">{sendError}</div>}
-                  <textarea
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }}
-                    placeholder="Type your reply…"
-                    rows={2}
-                    maxLength={4096}
-                  />
-                  <button className="btn primary" onClick={send} disabled={sending || !draft.trim()}>
-                    {sending ? "Sending…" : "Send"}
-                  </button>
+                  <div className="ch-reply">
+                    <textarea
+                      value={draft}
+                      onChange={(e) => { setDraft(e.target.value); if (!e.target.value.trim()) clearPick(); }}
+                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }}
+                      placeholder="Type your reply, or tap a ready-made one above…"
+                      rows={draft.includes("\n") ? 5 : 2}
+                      maxLength={4096}
+                    />
+                    <button className="btn primary" onClick={send} disabled={!canSend}>
+                      {sending ? "Sending…" : "Send"}
+                    </button>
+                  </div>
+                  <div className="ch-hint">
+                    {kind === "qr" && (
+                      <label className="ch-amt">₹ <input inputMode="decimal" value={amount} placeholder="Amount"
+                        onChange={(e) => setAmount(e.target.value)} /> <span>sends your UPI QR with this amount</span></label>
+                    )}
+                    {kind === "location" && <span>📍 Sent with WhatsApp's <b>Send location</b> button.</span>}
+                    {blanks > 0 && <span className="ch-blank">✏️ Fill the {blanks} blank{blanks > 1 ? "s" : ""} (__) to send</span>}
+                    {tpl?.signature && <span className="muted">Ends with: {tpl.signature.replace(/\s*\n\s*/g, " ")}</span>}
+                  </div>
                 </div>
               )}
             </>

@@ -114,6 +114,85 @@ function WelcomePanel({ s, set }: { s: Row; set: (p: Row) => void }) {
   );
 }
 
+// Ready-made replies for admin → Chats and Telegram, and the closing line.
+const KINDS: Record<string, string> = {
+  text: "Message",
+  location: "📍 With Send-location button",
+  qr: "📲 UPI QR (asks for amount)",
+};
+
+function ChatRepliesPanel({ s, set }: { s: Row; set: (p: Row) => void }) {
+  const list: Row[] = Array.isArray(s.chat_templates) ? s.chat_templates : [];
+  const put = (next: Row[]) => set({ chat_templates: next });
+  const edit = (i: number, patch: Row) => put(list.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    put(next);
+  };
+  const remove = (i: number) => {
+    if (confirm(`Delete the reply "${list[i].title || "untitled"}"?`)) put(list.filter((_, j) => j !== i));
+  };
+  const add = () => put([...list, { key: "", title: "", kind: "text", text: "" }]);
+
+  const keys = list.map((t) => String(t.key || "").trim().toLowerCase());
+  const keyProblem = (k: string, i: number) =>
+    !/^[a-z0-9]{2,15}$/.test(k) ? "2–15 small letters/numbers, no spaces"
+    : keys.indexOf(k) !== i ? "already used" : "";
+
+  return (
+    <div className="panel" style={{ marginTop: 16 }}>
+      <h2>Chat replies</h2>
+      <p className="muted" style={{ fontSize: 12, marginTop: -4 }}>
+        Ready-made replies in <b>Chats</b> (tap one) and in <b>Telegram</b> (reply to a customer's message with the
+        Telegram word, e.g. <code>loc</code> or <code>placed 412 239</code>; send <code>?</code> to list them).
+        In the message: <code>__</code> = a blank you fill in · <code>{"{name}"}</code> customer's first name ·{" "}
+        <code>{"{eta}"}</code> delivery time · <code>{"{hours}"}</code> opening hours · <code>{"{km}"}</code> delivery
+        distance · <code>{"{amount}"}</code> QR amount.
+      </p>
+
+      <label>Every reply ends with</label>
+      <textarea rows={2} style={{ width: "100%", maxWidth: 420 }} value={s.chat_signature ?? ""}
+        placeholder={"Thanks,\nMarrow Fresh 🥩"} maxLength={120}
+        onChange={(e) => set({ chat_signature: e.target.value })} />
+
+      <div className="cr-list">
+        {list.map((t, i) => {
+          const k = String(t.key || "").trim().toLowerCase();
+          const kp = keyProblem(k, i);
+          return (
+            <div key={i} className="cr-item">
+              <div className="cr-top">
+                <input className="cr-title" value={t.title ?? ""} maxLength={30} placeholder="Name on the button, e.g. ✅ Order placed"
+                  onChange={(e) => edit(i, { title: e.target.value })} />
+                <label className="cr-key">Telegram word
+                  <input value={t.key ?? ""} maxLength={15} placeholder="placed"
+                    onChange={(e) => edit(i, { key: e.target.value.toLowerCase().replace(/\s/g, "") })} />
+                </label>
+                <select value={t.kind || "text"} onChange={(e) => edit(i, { kind: e.target.value })}>
+                  {Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                <span className="cr-btns">
+                  <button type="button" className="btn" onClick={() => move(i, -1)} disabled={i === 0} title="Move up">↑</button>
+                  <button type="button" className="btn" onClick={() => move(i, 1)} disabled={i === list.length - 1} title="Move down">↓</button>
+                  <button type="button" className="btn" onClick={() => remove(i)} title="Delete">🗑</button>
+                </span>
+              </div>
+              {kp && <div className="cr-warn">Telegram word: {kp}</div>}
+              <textarea rows={3} value={t.text ?? ""} maxLength={900} placeholder="The message"
+                onChange={(e) => edit(i, { text: e.target.value })} />
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="btn" onClick={add} disabled={list.length >= 40}>＋ Add a reply</button>
+      <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>Press <b>Save settings</b> at the top when done.</p>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { data, loading, error, saving, mutate } = useResource<Row | null>(adminApi.getSettings, null);
   const [s, setS] = useState<Row>({});
@@ -157,6 +236,16 @@ export default function SettingsPage() {
       // Sent even when blank: clearing it is how you go back to a personal UPI ID.
       upi_intent:           String(s.upi_intent || "").trim(),
       cod_max_amount:       num(s.cod_max_amount),
+      // Chat replies — only once migration 040 has added the columns.
+      ...(s.chat_templates !== undefined ? {
+        chat_templates: (Array.isArray(s.chat_templates) ? s.chat_templates : []).map((t: Row) => ({
+          key: String(t.key || "").trim().toLowerCase(),
+          title: String(t.title || "").trim(),
+          kind: t.kind || "text",
+          text: String(t.text || "").trim(),
+        })),
+        chat_signature: String(s.chat_signature || "").trim(),
+      } : {}),
       // WhatsApp welcome — only once migration 039 has added the columns.
       ...(s.wa_welcome_text !== undefined ? {
         wa_welcome_image_url: String(s.wa_welcome_image_url || "").trim(),
@@ -349,6 +438,7 @@ export default function SettingsPage() {
       </div>
 
       {s.wa_welcome_text !== undefined && <WelcomePanel s={s} set={set} />}
+      {s.chat_templates !== undefined && <ChatRepliesPanel s={s} set={set} />}
     </>
   );
 }
