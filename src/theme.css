@@ -840,3 +840,11 @@ tr.tot td { border-top: 2px solid var(--espresso, #3A2A20); padding-top: 9px; }
   .ch.ch-open .ch-thread { display: flex; }
   .ch-back { display: inline-block; }
 }
+
+/* WhatsApp welcome preview (Settings) */
+.wa-prev{flex:0 1 320px;background:#efeae2;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.wa-prev-cap{font-size:12px;color:#667781;text-align:center}
+.wa-bub{background:#fff;border-radius:9px;overflow:hidden;box-shadow:0 1px .5px rgba(0,0,0,.13);max-width:300px}
+.wa-bub img{display:block;width:calc(100% - 8px);margin:4px 4px 0;border-radius:7px;aspect-ratio:1.91;object-fit:cover}
+.wa-tx{padding:7px 9px 6px;font-size:14px;line-height:1.35;color:#111b21;white-space:pre-wrap;word-break:break-word}
+.wa-btn{border-top:1px solid #e9edef;color:#027eb5;text-align:center;padding:9px;font-size:14px;font-weight:500}

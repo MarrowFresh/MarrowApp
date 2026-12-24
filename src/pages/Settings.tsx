@@ -21,6 +21,99 @@ function feeAt(km: number, s: Row): string {
   return "₹" + fee.toLocaleString("en-IN");
 }
 
+// "06:00" → "6 am" — same wording the WhatsApp bot uses (ClockLabel).
+function clock(hhmm?: string): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || "");
+  if (!m) return hhmm || "";
+  const H = Number(m[1]), M = Number(m[2]);
+  const h = H % 12 === 0 ? 12 : H % 12;
+  return M === 0 ? `${h} ${H < 12 ? "am" : "pm"}` : `${h}:${m[2]} ${H < 12 ? "am" : "pm"}`;
+}
+
+// WhatsApp's *bold* and _italic_, for the preview.
+function waHtml(t: string) {
+  return t.split("\n").map((line, i) => (
+    <div key={i} style={{ minHeight: "1.3em" }}>
+      {line.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((p, j) =>
+        p.startsWith("*") && p.endsWith("*") && p.length > 2 ? <b key={j}>{p.slice(1, -1)}</b>
+        : p.startsWith("_") && p.endsWith("_") && p.length > 2 ? <i key={j}>{p.slice(1, -1)}</i>
+        : <span key={j}>{p}</span>)}
+    </div>
+  ));
+}
+
+// The picture-and-button message a customer gets when they say "Hi".
+function WelcomePanel({ s, set }: { s: Row; set: (p: Row) => void }) {
+  const hours = `${clock(s.open_time)} – ${clock(s.close_time)}`;
+  const eta = String(s.instant_eta_text || "").trim() || "40–50 min";
+  const text = String(s.wa_welcome_text || "");
+  const filled = text
+    .replace(/\{name\}/gi, "Ravi")
+    .replace(/\{hours\}/gi, hours)
+    .replace(/\{eta\}/gi, eta).trim();
+  const img = String(s.wa_welcome_image_url || "").trim();
+  const button = String(s.wa_welcome_button || "").trim() || "Order now";
+  const [imgOk, setImgOk] = useState(true);
+  useEffect(() => setImgOk(true), [img]);
+  const badExt = img && !/^https:\/\/.+\.(jpe?g|png)(\?.*)?$/i.test(img);
+
+  return (
+    <div className="panel" style={{ marginTop: 16 }}>
+      <h2>WhatsApp welcome</h2>
+      <p className="muted" style={{ fontSize: 12, marginTop: -4 }}>
+        Sent when a customer says <b>Hi</b>: this picture and message with a button that opens the website,
+        then the menu. Leave the message empty to send only the menu.
+      </p>
+      <div className="row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 320px", minWidth: 280 }}>
+          <label>Picture (web address of a .jpg or .png)</label>
+          <input style={{ width: "100%" }} value={s.wa_welcome_image_url ?? ""}
+            placeholder="https://app.marrowfresh.com/wa/welcome.png"
+            onChange={(e) => set({ wa_welcome_image_url: e.target.value })} />
+          {badExt && <p style={{ color: "#c0392b", fontSize: 12, marginTop: 4 }}>
+            Must start with https:// and end in .jpg or .png — WhatsApp shows no other kind.</p>}
+          {img && !badExt && !imgOk && <p style={{ color: "#c0392b", fontSize: 12, marginTop: 4 }}>
+            This picture doesn't open — check the address.</p>}
+
+          <label style={{ marginTop: 10 }}>Message</label>
+          <textarea rows={9} style={{ width: "100%" }} value={text}
+            onChange={(e) => set({ wa_welcome_text: e.target.value })} />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Filled in automatically: <code>{"{name}"}</code> customer's name ·{" "}
+            <code>{"{hours}"}</code> opening hours ({hours}) · <code>{"{eta}"}</code> delivery time ({eta}).
+            <br /><code>*bold*</code> and <code>_italic_</code> work as in WhatsApp.
+          </p>
+
+          <label style={{ marginTop: 10 }}>Button (max 20 letters)</label>
+          <input maxLength={20} value={s.wa_welcome_button ?? ""} placeholder="🛒 Order now"
+            onChange={(e) => set({ wa_welcome_button: e.target.value })} />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>Opens marrowfresh.com/products.</p>
+        </div>
+
+        <div className="wa-prev">
+          <div className="wa-prev-cap">Preview</div>
+          {filled ? (
+            <div className="wa-bub">
+              {img && !badExt && imgOk && (
+                <img src={img} alt="" onError={() => setImgOk(false)} />
+              )}
+              <div className="wa-tx">{waHtml(filled)}</div>
+              <div className="wa-btn">↗ {button}</div>
+            </div>
+          ) : (
+            <div className="muted" style={{ fontSize: 13 }}>No welcome — customers get only the menu.</div>
+          )}
+          {filled && <div className="wa-bub wa-menu">
+            <div className="wa-tx"><b>Marrow Fresh 🥩</b><br />Or choose from the menu — order here in WhatsApp,
+              track an order or talk to us.</div>
+            <div className="wa-btn">☰ Menu</div>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { data, loading, error, saving, mutate } = useResource<Row | null>(adminApi.getSettings, null);
   const [s, setS] = useState<Row>({});
@@ -64,6 +157,12 @@ export default function SettingsPage() {
       // Sent even when blank: clearing it is how you go back to a personal UPI ID.
       upi_intent:           String(s.upi_intent || "").trim(),
       cod_max_amount:       num(s.cod_max_amount),
+      // WhatsApp welcome — only once migration 039 has added the columns.
+      ...(s.wa_welcome_text !== undefined ? {
+        wa_welcome_image_url: String(s.wa_welcome_image_url || "").trim(),
+        wa_welcome_text:      String(s.wa_welcome_text || "").trim(),
+        wa_welcome_button:    String(s.wa_welcome_button || "").trim(),
+      } : {}),
     }));
     if (ok) { setDirty(false); setSaved(true); }
   };
@@ -248,6 +347,8 @@ export default function SettingsPage() {
           </p>
         </div>
       </div>
+
+      {s.wa_welcome_text !== undefined && <WelcomePanel s={s} set={set} />}
     </>
   );
 }
