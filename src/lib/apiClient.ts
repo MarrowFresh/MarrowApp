@@ -428,3 +428,27 @@ export async function fetchOrderDetail(id: string): Promise<OrderDetail> {
   const res = await authFetch(`admin/orders/${encodeURIComponent(id)}`);
   return (await res.json()) as OrderDetail;
 }
+
+// ─── Customer chats (WhatsApp ⇄ shop) ────────────────────────────────────────
+// Recent conversations, held in the API's memory only (cleared when it
+// restarts). A reply goes to the customer on WhatsApp exactly as typed.
+export interface ChatSummary {
+  phone: string;
+  name: string | null;
+  last_text: string;
+  last_from: "customer" | "shop" | "bot";
+  last_at: string;
+  waiting: boolean;
+  unanswered: number;
+  waiting_since: string | null;
+  can_reply: boolean;
+}
+export interface ChatMessage { at: string; from: "customer" | "shop" | "bot"; text: string; by: string | null }
+export interface ChatThread { phone: string; name: string | null; can_reply: boolean; waiting: boolean; messages: ChatMessage[] }
+
+export const chatsApi = {
+  list: () => sendReadable<{ waiting: number; chats: ChatSummary[] }>("admin/chats", "GET"),
+  get: (phone: string) => sendReadable<ChatThread>(`admin/chats/${encodeURIComponent(phone)}`, "GET"),
+  reply: (phone: string, text: string) =>
+    sendReadable<{ sent: boolean }>(`admin/chats/${encodeURIComponent(phone)}/reply`, "POST", { text }),
+};

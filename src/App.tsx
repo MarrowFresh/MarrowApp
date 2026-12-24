@@ -13,13 +13,14 @@ import Coupons from "./pages/Coupons";
 import Rules from "./pages/Rules";
 import Slots from "./pages/Slots";
 import SlotBoard from "./pages/SlotBoard";
+import Chats from "./pages/Chats";
 import Banners from "./pages/Banners";
 import Contacts from "./pages/Contacts";
 import SettingsPage from "./pages/Settings";
 import Launch from "./pages/Launch";
 import Login from "./pages/Login";
 import DeliveryApp from "./delivery/DeliveryApp";
-import { useAuth, auth } from "./lib/apiClient";
+import { useAuth, auth, chatsApi } from "./lib/apiClient";
 import { store } from "./lib/data";
 
 // Shown in the footer. Bump on release.
@@ -45,6 +46,7 @@ function Sidebar() {
         <NavLink to="/new" className={link}>➕ New Order</NavLink>
         <NavLink to="/orders" className={link}>🧾 Orders</NavLink>
         <NavLink to="/slot-board" className={link}>📋 Slot board</NavLink>
+        <NavLink to="/chats" className={link}>💬 Chats<ChatsBadge /></NavLink>
         <NavLink to="/products" className={link}>🥩 Products</NavLink>
         <NavLink to="/reviews" className={link}>⭐ Reviews</NavLink>
         <NavLink to="/broadcast" className={link}>📣 Broadcast</NavLink>
@@ -83,6 +85,7 @@ function AdminLayout() {
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/slot-board" element={<SlotBoard />} />
+          <Route path="/chats" element={<Chats />} />
           <Route path="/products" element={<Products />} />
           <Route path="/products/:id" element={<ProductEdit />} />
           <Route path="/reviews" element={<Reviews />} />
@@ -148,4 +151,20 @@ export default function App() {
       <Route path="/*" element={token ? <AdminLayout /> : <Login />} />
     </Routes>
   );
+}
+
+// How many customers are waiting for a reply, beside "Chats" in the menu.
+// Checked every 20 seconds; silent if the API can't be reached.
+function ChatsBadge() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () => chatsApi.list().then((r) => alive && setN(r.waiting)).catch(() => {});
+    load();
+    const id = setInterval(load, 20000);
+    const onPage = (e: Event) => alive && setN((e as CustomEvent<number>).detail);
+    window.addEventListener("chats:waiting", onPage);
+    return () => { alive = false; clearInterval(id); window.removeEventListener("chats:waiting", onPage); };
+  }, []);
+  return n > 0 ? <span className="nav-badge" aria-label={`${n} waiting`}>{n}</span> : null;
 }
